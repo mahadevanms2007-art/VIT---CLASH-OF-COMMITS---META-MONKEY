@@ -4,4 +4,6 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY . /usr/share/nginx/html/
 
 EXPOSE 8080
-CMD ["sh", "-c", "sed -i \"s/8080/${PORT:-8080}/g\" /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD sh -c 'wget -qO- "http://127.0.0.1:${PORT:-8080}/" >/dev/null || exit 1'
+CMD ["sh", "-c", "case \"${PORT:-8080}\" in *[!0-9]*|'') P=8080;; *) P=\"${PORT:-8080}\";; esac; sed -i \"s/8080/$P/g\" /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
