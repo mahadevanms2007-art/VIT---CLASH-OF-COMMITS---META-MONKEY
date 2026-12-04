@@ -13,24 +13,26 @@
 #include <Arduino.h>
 #endif
 
-#define ENA 5
-#define IN1 7
-#define IN2 8
-#define IN3 9
-#define IN4 10
-#define ENB 6
-#define TRIG 12
-#define ECHO 11
+constexpr int ENA = 5;
+constexpr int ENB = 6;
+constexpr int IN1 = 7;
+constexpr int IN2 = 8;
+constexpr int IN3 = 9;
+constexpr int IN4 = 10;
+constexpr int ECHO = 11;
+constexpr int TRIG = 12;
 
-const int LEFT_POLARITY  = 1;   // Set -1 if left wheels spin backwards
-const int RIGHT_POLARITY = 1;   // Set -1 if right wheels spin backwards
-const int STOP_CM = 20;
-const int MAX_VALID_CM = 400;
-const int MAX_PWM_ABS = 175;    // Caps RMS voltage on 6V BO motors powered by 3S 18650 via L298N
-const unsigned long MAX_PULSE_MS = 500;
-const unsigned long PING_INTERVAL_MS = 60;
-const byte OBSTACLE_HITS_REQ = 2;
-const byte SENSOR_FAULT_HITS_REQ = 3;
+constexpr int LEFT_POLARITY = 1;    // Set -1 if left wheels spin backwards
+constexpr int RIGHT_POLARITY = 1;   // Set -1 if right wheels spin backwards
+constexpr int STOP_CM = 20;
+constexpr int MAX_VALID_CM = 400;
+constexpr int MAX_PWM_ABS = 175;    // Caps RMS voltage on 6V BO motors powered by 3S 18650 via L298N
+constexpr unsigned long MAX_PULSE_MS = 500;
+constexpr unsigned long PING_INTERVAL_MS = 60;
+constexpr unsigned long ECHO_TIMEOUT_US = 25000;
+constexpr byte OBSTACLE_HITS_REQ = 2;
+constexpr byte SENSOR_FAULT_HITS_REQ = 3;
+constexpr byte RX_BUF_SIZE = 48;
 
 enum FaultState {
   FAULT_NONE = 0,
@@ -39,14 +41,16 @@ enum FaultState {
   FAULT_ESTOP = 3
 };
 
-unsigned long stopAt = 0;
+unsigned long moveStart = 0;
+unsigned long moveDur = 0;
 unsigned long lastPing = 0;
 bool moving = false;
+bool discardingOverflow = false;
 FaultState fault = FAULT_NONE;
 int dist = -1;
 byte obstacleHits = 0;
 byte sensorFaultHits = 0;
-char buf[48];
+char buf[RX_BUF_SIZE];
 byte n = 0;
 
 const char* faultName(FaultState f) {
@@ -82,16 +86,16 @@ int readCm() {
   digitalWrite(TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(TRIG, LOW);
-  unsigned long d = pulseIn(ECHO, HIGH, 25000);
+  unsigned long d = pulseIn(ECHO, HIGH, ECHO_TIMEOUT_US);
   if (d == 0) return -1;
-  long cm = (long)(d * 0.0343 / 2.0);
+  long cm = static_cast<long>((d * 343UL) / 20000UL);
   if (cm <= 0 || cm > MAX_VALID_CM) return -1;
-  return (int)cm;
+  return static_cast<int>(cm);
 }
 
 bool parseStrictLong(const char* s, long* out) {
   if (!s || *s == '\0') return false;
-  char* endp = NULL;
+  char* endp = nullptr;
   long val = strtol(s, &endp, 10);
   if (endp == s || *endp != '\0') return false;
   *out = val;
@@ -123,8 +127,50 @@ void updateSafetyFromPing(int cm) {
   }
 }
 
+void handleMoveCommand() {
+  if (fault != FAULT_NONE) {
+    stopMotors();
+    Serial.print("ERR,LATCHED,");
+    Serial.println(faultName(fault));
+    return;
+  }
+  char* a = strtok(buf + 2, ",");
+  char* b = strtok(nullptr, ",");
+  char* c = strtok(nullptr, ",");
+  char* extra = strtok(nullptr, ",");
+  long l = 0;
+  long r = 0;
+  long dur = 0;
+  if (!a || !b || !c || extra != nullptr ||
+      !parseStrictLong(a, &l) || !parseStrictLong(b, &r) || !parseStrictLong(c, &dur)) {
+    stopMotors();
+    Serial.println("ERR,BAD_ARGS");
+    return;
+  }
+  if (l < -255 || l > 255 || r < -255 || r > 255) {
+    stopMotors();
+    Serial.println("ERR,BAD_PWM");
+    return;
+  }
+  if (dur <= 0 || static_cast<unsigned long>(dur) > MAX_PULSE_MS) {
+    stopMotors();
+    Serial.println("ERR,BAD_DUR");
+    return;
+  }
+  moveStart = millis();
+  moveDur = static_cast<unsigned long>(dur);
+  moving = true;
+  drive(static_cast<int>(l), static_cast<int>(r));
+  Serial.print("OK,M,");
+  Serial.print(constrain(static_cast<int>(l), -MAX_PWM_ABS, MAX_PWM_ABS));
+  Serial.print(",");
+  Serial.print(constrain(static_cast<int>(r), -MAX_PWM_ABS, MAX_PWM_ABS));
+  Serial.print(",");
+  Serial.println(dur);
+}
+
 void handleLine() {
-  buf[n] = 0;
+  buf[n] = '\0';
   if (n == 0) return;
 
   if (buf[0] == 'P' && buf[1] == '\0') {
@@ -138,14 +184,13 @@ void handleLine() {
     Serial.println("OK,ESTOP");
   } else if (buf[0] == 'R' && buf[1] == '\0') {
     int cm = readCm();
+    dist = cm;
     if (cm >= STOP_CM) {
       fault = FAULT_NONE;
       obstacleHits = 0;
       sensorFaultHits = 0;
-      dist = cm;
       Serial.println("OK,RESET");
     } else {
-      dist = cm;
       stopMotors();
       Serial.println("ERR,RESET_BLOCKED");
     }
@@ -155,42 +200,7 @@ void handleLine() {
     Serial.print(",");
     Serial.println(faultName(fault));
   } else if (buf[0] == 'M' && buf[1] == ',') {
-    if (fault != FAULT_NONE) {
-      stopMotors();
-      Serial.print("ERR,LATCHED,");
-      Serial.println(faultName(fault));
-      return;
-    }
-    char* a = strtok(buf + 2, ",");
-    char* b = strtok(NULL, ",");
-    char* c = strtok(NULL, ",");
-    char* extra = strtok(NULL, ",");
-    long l = 0, r = 0, dur = 0;
-    if (!a || !b || !c || extra != NULL ||
-        !parseStrictLong(a, &l) || !parseStrictLong(b, &r) || !parseStrictLong(c, &dur)) {
-      stopMotors();
-      Serial.println("ERR,BAD_ARGS");
-      return;
-    }
-    if (l < -255 || l > 255 || r < -255 || r > 255) {
-      stopMotors();
-      Serial.println("ERR,BAD_PWM");
-      return;
-    }
-    if (dur <= 0 || (unsigned long)dur > MAX_PULSE_MS) {
-      stopMotors();
-      Serial.println("ERR,BAD_DUR");
-      return;
-    }
-    stopAt = millis() + (unsigned long)dur;
-    moving = true;
-    drive((int)l, (int)r);
-    Serial.print("OK,M,");
-    Serial.print(constrain((int)l, -MAX_PWM_ABS, MAX_PWM_ABS));
-    Serial.print(",");
-    Serial.print(constrain((int)r, -MAX_PWM_ABS, MAX_PWM_ABS));
-    Serial.print(",");
-    Serial.println(dur);
+    handleMoveCommand();
   } else {
     stopMotors();
     Serial.println("ERR,UNKNOWN");
@@ -198,17 +208,28 @@ void handleLine() {
 }
 
 void setup() {
-  pinMode(ENA, OUTPUT); pinMode(ENB, OUTPUT);
-  pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT);
-  pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
-  pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
+  pinMode(ENA, OUTPUT);
+  pinMode(ENB, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
   Serial.begin(115200);
   stopMotors();
 }
 
 void loop() {
   while (Serial.available()) {
-    char ch = Serial.read();
+    char ch = static_cast<char>(Serial.read());
+    if (discardingOverflow) {
+      if (ch == '\n') {
+        discardingOverflow = false;
+        n = 0;
+      }
+      continue;
+    }
     if (ch == '\n') {
       handleLine();
       n = 0;
@@ -216,10 +237,9 @@ void loop() {
       if (n < sizeof(buf) - 1) {
         buf[n++] = ch;
       } else {
-        // Overflow guard: discard malformed oversized frame and stop motors
         stopMotors();
         n = 0;
-        while (Serial.available() && Serial.read() != '\n') {}
+        discardingOverflow = true;
         Serial.println("ERR,OVERFLOW");
       }
     }
@@ -229,7 +249,7 @@ void loop() {
     lastPing = now;
     updateSafetyFromPing(readCm());
   }
-  if (moving && (long)(now - stopAt) >= 0) {
+  if (moving && (now - moveStart >= moveDur)) {
     stopMotors();
   }
 }
