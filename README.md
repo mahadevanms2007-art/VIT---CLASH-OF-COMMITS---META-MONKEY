@@ -1,12 +1,13 @@
-# Meta Monkey — 4WD Green Line Following Robot
+# Autonomous 4WD Green Line Follower Robot
 
-[![CI](https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY/actions/workflows/ci.yml/badge.svg)](https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-90%25%2B-brightgreen)](CHECKS.md)
+[![CI](https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/actions/workflows/ci.yml/badge.svg)](https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/actions/workflows/codeql.yml/badge.svg)](https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/actions/workflows/codeql.yml)
+[![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)](CHECKS.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 
-> Built for **VIT — Clash of Commits (Major League Hacking / IEEE RAS)**  
+> Split-compute 4WD autonomous line-following robot combining **Raspberry Pi 4 OpenCV vision**, an **Arduino Uno fail-safe motor & ultrasonic controller**, and an **interactive client-side web simulator**.  
 > **Interactive Simulator & Video Showcase (Client-Side Simulation — Not Physical Hardware Control):** https://meta-monkey-4wd-robot.vercel.app  
-> **Cloud Run URL:** `TO BE DEPLOYED via gcloud run deploy --source web` (see [DEPLOY.md](DEPLOY.md))  
+> **Cloud Run Deployment Guide:** See [DEPLOY.md](DEPLOY.md)  
 > **Narrated Demo Video (H.264 + AAC + WebVTT Captions):** https://meta-monkey-4wd-robot.vercel.app/demo.mp4
 
 ![Full assembled 4WD robot hardware — chassis, Logitech C270 webcam, L298N driver, 3S 18650 battery, Raspberry Pi 4, Arduino Uno, HC-SR04, and green tape](docs/images/assembled-hardware.jpg)
@@ -15,8 +16,8 @@
 
 ## Problem Statement → Engineering Solution
 
-| Problem | How Meta Monkey Solves It |
-| ------- | ------------------------- |
+| Problem | How This System Solves It |
+| ------- | ------------------------ |
 | **Bottom IR sensor arrays fail on colored floor tape** and glossy indoor glare, and cannot preview upcoming curves. | Front-mounted **Logitech C270 USB webcam** on a **Raspberry Pi 4** running OpenCV HSV thresholding + **connected-component dual-band tracking** (`near y=170..240` + `far y=90..170`) with `v4l2-ctl` manual exposure lock. |
 | **Motor brownouts & runaway risk** when high-level Python/Linux stalls or an ultrasonic sensor unplugs. | **Split-compute architecture**: isolated `5 V` Pi rail + `3S 18650` motor rail with common `GND`; **Arduino Uno** enforces a **`500 ms` pulse watchdog**, **fail-safe `-1` ultrasonic timeout**, and **latched emergency stop** requiring explicit `R` reset. |
 | **Stray reflections & motor gear shock** during differential turns. | Connected-component largest-blob centroid filtering (rejects spurious reflections), configurable **PID steering** (`pi/config.json`), and **PWM slew-rate limiting** capped at `MAX_PWM = 175` for `6 V` BO motors. |
@@ -29,7 +30,7 @@
 2. **True Latched Obstacle & E-Stop Lockout**: Two consecutive pings `< 20 cm` latch `FAULT_OBSTACLE`; `E` latches `FAULT_ESTOP`. Once latched, the Arduino **rejects all `M` commands (`ERR,LATCHED`)** even if the obstacle moves away, until an explicit **`R`** reset succeeds *and* a fresh ping reads `>= 20 cm`.
 3. **500 ms Communication Watchdog**: Every `M` pulse duration is clamped to `1..500 ms`. If the Pi hangs or disconnects, motors stop automatically within `0.5 s`.
 4. **Serial Disconnect & Camera Stall Protection (`pi/green_go.py`)**: Disconnected USB serial (`SERIAL_DISCONNECTED`) or stale camera frames (`> 0.5 s`) immediately halt motion.
-5. **Localhost-Default Read-Only Diagnostics**: The `:8080` MJPEG/JSON HUD binds to **`127.0.0.1` by default**, exposes **zero motor-control endpoints**, and supports Bearer/query `--token` authentication when exposed on LAN (`--host 0.0.0.0`).
+5. **Localhost-Default Read-Only Diagnostics**: The `:8080` MJPEG/JSON HUD binds to **`127.0.0.1` by default**, exposes **zero motor-control endpoints**, serves strict `Content-Security-Policy` headers (`style-src 'self'`), and supports Bearer/query `--token` authentication when exposed on LAN (`--host 0.0.0.0`).
 6. **Power & Battery Safety Note**: The `3S 18650` pack (`11.1 V` nominal, `12.6 V` charged) feeds the L298N (`~2 V` drop). `MAX_PWM_ABS = 175` (~68% duty) caps effective RMS motor voltage within safe `6 V` BO gearmotor limits; **always use a protected 3S BMS / inline fuse** on the battery pack.
 
 ---
@@ -62,7 +63,7 @@
 ## Setup, Calibration & Run
 
 ### 1. Flash & Test Arduino Uno
-1. Flash `arduino/motor_test/motor_test.ino` with wheels elevated to verify forward polarity on all 4 BO motors.
+1. Flash `arduino/motor_test/motor_test.ino` with wheels elevated to verify forward polarity on all 4 BO motors (`TEST_PWM = 175`).
 2. Flash `arduino/robot_slave/robot_slave.ino` (`115200` baud).
 
 ### 2. Install Dependencies & Configure (`pi/config.json`)
@@ -92,21 +93,27 @@ HUD_TOKEN="your-secret-token" python3 pi/green_go.py --host 0.0.0.0 --camera 0 -
   ```bash
   gcloud run deploy meta-monkey-demo --source . --platform managed --allow-unauthenticated --port 8080
   ```
-- **Vercel Mirror (`vercel.json`)**: Deployed at https://meta-monkey-4wd-robot.vercel.app (serves `web/` with `nosniff`, `Referrer-Policy`, and `Permissions-Policy: camera=(self)` headers).
+- **Vercel Mirror (`vercel.json`)**: Serves `web/` with strict CSP (`style-src 'self'`), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, and `Permissions-Policy: camera=(self), microphone=(), geolocation=()`.
 
 ---
 
 ## Automated Tests & Known Limitations
 
 ```bash
-# 1. Arduino C++ firmware static analysis + unit tests (7/7 safety scenarios)
-cppcheck --enable=warning,performance,portability --language=c++ arduino/robot_slave/robot_slave.ino arduino/motor_test/motor_test.ino
+# 1. Arduino C++ firmware static analysis + unit tests (10/10 safety scenarios)
+cppcheck --enable=warning,performance,portability --error-exitcode=1 --language=c++ arduino/robot_slave/robot_slave.ino arduino/motor_test/motor_test.ino
 g++ -std=c++17 -Wall -Wextra -Werror tests/test_arduino_firmware.cpp -o /tmp/fw_test && /tmp/fw_test
 
-# 2. Python unit tests (9/9) + bash syntax + synthetic compute benchmark
-bash -n pi/cam_setup.sh
-python3 -m unittest discover -s tests -v
+# 2. Python unit/fuzz tests (>=95% coverage), strict lint, type-check, security scan, & benchmark
+bash -n pi/cam_setup.sh scripts/bench_pi.sh
+ruff check pi tests
+mypy pi
+bandit -r pi -c pyproject.toml
+pytest --cov=pi/robot --cov-report=term-missing --cov-fail-under=95
 python3 tests/benchmark.py --iterations 200
+
+# 3. Web simulator JS unit tests
+node --check web/app.js && node tests/test_web_sim.mjs
 ```
 
 **Known Limitations (Honest Scope):**
