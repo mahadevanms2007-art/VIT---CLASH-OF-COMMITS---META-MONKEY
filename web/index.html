@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Meta Monkey — Autonomous 4WD green line-following robot with Raspberry Pi 4 OpenCV dual-band vision, Arduino Uno ultrasonic safety slave, narrated video demo, and live webcam simulator." />
-  <title>Meta Monkey — 4WD Green Line Following Robot | Live Hardware Demo</title>
+  <meta name="description" content="Autonomous 4WD green line-following robot with Raspberry Pi 4 OpenCV dual-band vision, Arduino Uno ultrasonic safety slave, narrated video demo, and live webcam simulator." />
+  <title>4WD Autonomous Green Line Following Robot | Live Hardware Demo</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080c12'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%2310b981'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -14,8 +14,8 @@
     <div class="container topbar-inner">
       <div class="brand">
         <span class="dot" aria-hidden="true"></span>
-        <strong>META MONKEY</strong>
-        <span class="pill">4WD HARDWARE ROBOT</span>
+        <strong>4WD LINE FOLLOWER</strong>
+        <span class="pill">HARDWARE ROBOT</span>
       </div>
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="#video-demo">Demo Video</a>
@@ -23,17 +23,17 @@
         <a href="#real-world">Real-World Uses</a>
         <a href="#hardware">A–Z Hardware</a>
         <a href="#benchmarks">Benchmarks</a>
-        <a class="btn-outline" href="https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+        <a class="btn-outline" href="https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower" target="_blank" rel="noopener noreferrer">GitHub Repo <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
   </header>
 
   <main id="main-content">
     <!-- HERO + VIDEO DEMO -->
-    <section id="video-demo" class="hero container">
+    <section id="video-demo" class="hero container" aria-labelledby="hero-heading">
       <div class="hero-copy">
-        <span class="eyebrow">VIT — CLASH OF COMMITS · MAJOR LEAGUE HACKING</span>
-        <h1>Autonomous 4WD Green Line Following Robot</h1>
+        <span class="eyebrow">SPLIT-COMPUTE VISION &amp; FAIL-SAFE EMBEDDED ROBOTICS</span>
+        <h1 id="hero-heading">Autonomous 4WD Green Line Following Robot</h1>
         <p class="lead">
           Split-compute embedded hardware architecture pairing a <strong>Raspberry Pi 4</strong> (OpenCV HSV dual-band centroid vision + <code>:8080</code> MJPEG HUD) with an <strong>Arduino Uno</strong> real-time motor &amp; ultrasonic safety slave (L298N H-bridge, 4× BO motors, 3S 18650 pack, HC-SR04).
         </p>
@@ -52,35 +52,35 @@
             <span class="kpi-lbl">&lt; 20 cm Obstacle &amp; Sensor Fault Lockout</span>
           </div>
           <div class="kpi">
-            <span class="kpi-val">7 + 9</span>
+            <span class="kpi-val">12 + 20+</span>
             <span class="kpi-lbl">C++ Firmware &amp; Python Safety Tests</span>
           </div>
         </div>
 
-        <div class="chapter-bar">
+        <div class="chapter-bar" role="group" aria-label="Video chapters">
           <span>Video Chapters:</span>
-          <button class="chip" data-seek="0">1. Why Vision &amp; Hero</button>
-          <button class="chip" data-seek="11.1">2. Parts &amp; Build</button>
-          <button class="chip" data-seek="22.2">3. Live Simulation</button>
-          <button class="chip" data-seek="34.8">4. Real-World Uses</button>
-          <button class="chip" data-seek="46.0">5. Benchmarks</button>
-          <button id="unmuteBtn" class="chip accent-chip" type="button" aria-pressed="false">🔊 Unmute Voice &amp; Music</button>
+          <button type="button" class="chip" data-seek="0" aria-pressed="false">1. Why Vision &amp; Hero</button>
+          <button type="button" class="chip" data-seek="11.1" aria-pressed="false">2. Parts &amp; Build</button>
+          <button type="button" class="chip" data-seek="22.2" aria-pressed="false">3. Live Simulation</button>
+          <button type="button" class="chip" data-seek="34.8" aria-pressed="false">4. Real-World Uses</button>
+          <button type="button" class="chip" data-seek="46.0" aria-pressed="false">5. Benchmarks</button>
+          <button id="unmuteBtn" class="chip accent-chip" type="button" aria-pressed="false"><span aria-hidden="true">🔊</span> Unmute Voice &amp; Music</button>
         </div>
       </div>
 
       <div class="hero-video-card">
-        <video id="demoVideo" controls autoplay muted loop playsinline poster="images/assembled-hardware.jpg" aria-label="Meta Monkey 4WD Green Line Following Robot narrated hardware and simulation video">
+        <video id="demoVideo" controls autoplay muted loop playsinline poster="images/assembled-hardware.jpg" aria-label="4WD Green Line Following Robot narrated hardware and simulation video">
           <source src="demo.mp4" type="video/mp4" />
           <track kind="captions" src="captions.vtt" srclang="en" label="English" default />
           Your browser does not support HTML5 video.
         </video>
         <div class="video-caption">
           <span><strong>demo.mp4</strong> · 55.5 s · 1280×720 H.264 + Voiceover &amp; Captions</span>
-          <a href="demo.mp4" download>Download MP4 ↓</a>
+          <a href="demo.mp4" download>Download MP4 <span aria-hidden="true">↓</span></a>
         </div>
         <details class="transcript-box">
           <summary>Read Full Video Transcript (Accessibility)</summary>
-          <p><strong>0:00 — Why Vision Beats IR:</strong> Standard infrared line sensors fail on colored tape and uneven glare. Meta Monkey solves this with real-time OpenCV vision on a Raspberry Pi 4 and hardware-safe motor control on an Arduino Uno.</p>
+          <p><strong>0:00 — Why Vision Beats IR:</strong> Standard infrared line sensors fail on colored tape and uneven glare. This system solves it with real-time OpenCV vision on a Raspberry Pi 4 and hardware-safe motor control on an Arduino Uno.</p>
           <p><strong>0:11 — All Parts &amp; Build:</strong> Built on a double-deck acrylic 4WD chassis, four geared BO motors connect to an L298N driver powered by an 11.1 V 3S 18650 pack, isolated from the Pi's 5 V power bank with a shared common ground.</p>
           <p><strong>0:22 — How It Works:</strong> A Logitech C270 webcam tracks near and far green tape bands. When drift exceeds 30 px, timed pivot nudges recenter the chassis, while the HC-SR04 sensor latches a stop under 20 cm or on sensor failure.</p>
           <p><strong>0:35 — Real-World Examples:</strong> Powers low-cost warehouse guided vehicles, hospital supply carts, reconfigurable factory floor lanes, and smart greenhouse rovers without buried magnetic tracks.</p>
@@ -90,21 +90,21 @@
     </section>
 
     <!-- INTERACTIVE LIVE VISION & 4WD KINEMATICS SIMULATOR -->
-    <section id="simulator" class="section container">
+    <section id="simulator" class="section container" aria-labelledby="sim-heading">
       <div class="section-head">
         <div>
           <span class="eyebrow">CLIENT-SIDE BROWSER SIMULATOR (NOT CONNECTED TO PHYSICAL ROBOT)</span>
-          <h2>Interactive Vision &amp; Safety-Latch Simulator</h2>
+          <h2 id="sim-heading">Interactive Vision &amp; Safety-Latch Simulator</h2>
         </div>
         <p class="section-sub">Browser simulation mirroring <code>pi/green_go.py</code> &amp; <code>robot_slave.ino</code> fault latching (does not send commands to physical hardware). Test presets, sliders, or your laptop webcam.</p>
       </div>
 
-      <div class="preset-bar">
+      <div class="preset-bar" role="group" aria-label="Real-world scenario presets">
         <span>Real-World Scenario Presets:</span>
-        <button class="chip" data-preset="forward">Curved Corridor (GO)</button>
-        <button class="chip" data-preset="drift">Sharp 90° Bend Drift (NUDGE)</button>
-        <button class="chip" data-preset="obstacle">Warehouse Worker &lt; 20 cm (STOP)</button>
-        <button class="chip" data-preset="lost">Missing Line Fail-Safe (STOP)</button>
+        <button type="button" class="chip" data-preset="forward" aria-pressed="false">Curved Corridor (GO)</button>
+        <button type="button" class="chip" data-preset="drift" aria-pressed="false">Sharp 90° Bend Drift (NUDGE)</button>
+        <button type="button" class="chip" data-preset="obstacle" aria-pressed="false">Warehouse Worker &lt; 20 cm (STOP)</button>
+        <button type="button" class="chip" data-preset="lost" aria-pressed="false">Missing Line Fail-Safe (STOP)</button>
       </div>
 
       <div class="sim-grid">
@@ -112,29 +112,34 @@
           <label for="tapeOffset">
             Tape Lateral Offset: <strong id="offsetReadout">+0 px</strong>
           </label>
-          <input id="tapeOffset" type="range" min="-120" max="120" value="0" aria-valuemin="-120" aria-valuemax="120" aria-valuenow="0" />
+          <input id="tapeOffset" type="range" min="-120" max="120" value="0" aria-valuemin="-120" aria-valuemax="120" aria-valuenow="0" aria-valuetext="0 pixels" />
 
           <label for="tapeCurve">
             Far-Band Lookahead Curve: <strong id="curveReadout">+0 px</strong>
           </label>
-          <input id="tapeCurve" type="range" min="-60" max="60" value="0" aria-valuemin="-60" aria-valuemax="60" aria-valuenow="0" />
+          <input id="tapeCurve" type="range" min="-60" max="60" value="0" aria-valuemin="-60" aria-valuemax="60" aria-valuenow="0" aria-valuetext="0 pixels" />
 
           <label for="obstacleDist">
             HC-SR04 Ultrasonic Distance: <strong id="distReadout">85 cm</strong>
           </label>
-          <input id="obstacleDist" type="range" min="5" max="150" value="85" aria-valuemin="5" aria-valuemax="150" aria-valuenow="85" />
+          <input id="obstacleDist" type="range" min="5" max="150" value="85" aria-valuemin="5" aria-valuemax="150" aria-valuenow="85" aria-valuetext="85 centimeters" />
 
           <div class="toggle-row">
-            <label><input id="tapePresent" type="checkbox" checked /> Green Tape Visible</label>
-            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <label class="checkbox-label" for="tapePresent">
+              <input id="tapePresent" type="checkbox" checked />
+              <span>Green Tape Visible</span>
+            </label>
+            <div class="sim-btn-group">
               <button id="webcamBtn" class="btn-small" type="button" aria-pressed="false">Use Laptop Webcam</button>
               <button id="autoDemoBtn" class="btn-small" type="button" aria-pressed="false">Auto-Drive Sweep</button>
               <button id="resetFaultBtn" class="btn-small" type="button">Reset Latch (R)</button>
             </div>
           </div>
-          <video id="webcamFeed" autoplay playsinline muted style="display:none"></video>
+          <video id="webcamFeed" class="is-hidden" autoplay playsinline muted aria-hidden="true"></video>
+          <p id="simNotice" class="sim-notice is-hidden" role="status" aria-live="polite"></p>
+          <p id="simLiveAnnouncement" class="sr-only" aria-live="polite"></p>
 
-          <div class="telemetry-box" aria-live="polite" aria-label="Live simulated robot telemetry">
+          <div class="telemetry-box" aria-label="Live simulated robot telemetry">
             <div><span>Weighted Error</span><strong id="simErr">+0.0 px</strong></div>
             <div><span>Tracking Confidence</span><strong id="simConf">1.00</strong></div>
             <div><span>FSM / Safety State</span><strong id="simState" class="ok">ON TAPE - FORWARD</strong></div>
@@ -155,11 +160,11 @@
     </section>
 
     <!-- WHY NEEDED & REAL-WORLD DEPLOYMENTS -->
-    <section id="real-world" class="section container">
+    <section id="real-world" class="section container" aria-labelledby="uses-heading">
       <div class="section-head">
         <div>
           <span class="eyebrow">WHY IT IS NEEDED &amp; WHERE IT IS USED</span>
-          <h2>Real-World Industrial &amp; Commercial Applications</h2>
+          <h2 id="uses-heading">Real-World Industrial &amp; Commercial Applications</h2>
         </div>
         <p class="section-sub">Traditional IR sensors fail on colored tape, glossy concrete, and glare—while buried magnetic wires cost thousands to reroute. Low-cost OpenCV + safety-MCU bots solve both.</p>
       </div>
@@ -189,13 +194,13 @@
     </section>
 
     <!-- A-TO-Z HARDWARE ARCHITECTURE & GALLERY -->
-    <section id="hardware" class="section container">
+    <section id="hardware" class="section container" aria-labelledby="hardware-heading">
       <div class="section-head">
         <div>
           <span class="eyebrow">A-TO-Z HARDWARE ENGINEERING</span>
-          <h2>All Parts, How It Is Built, Power Rails &amp; Pinout</h2>
+          <h2 id="hardware-heading">All Parts, How It Is Built, Power Rails &amp; Pinout</h2>
         </div>
-        <a class="btn-outline" href="https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY/blob/main/docs/HARDWARE_A_TO_Z.md" target="_blank" rel="noopener noreferrer">Read Full HARDWARE_A_TO_Z.md ↗</a>
+        <a class="btn-outline" href="https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/blob/main/docs/HARDWARE_A_TO_Z.md" target="_blank" rel="noopener noreferrer">Read Full HARDWARE_A_TO_Z.md <span aria-hidden="true">↗</span></a>
       </div>
 
       <div class="gallery-grid-5">
@@ -235,7 +240,7 @@
         <div class="card">
           <h3>Arduino Uno &amp; L298N Pin Matrix</h3>
           <table class="pin-table">
-            <thead><tr><th>Signal</th><th>Uno Pin</th><th>Hardware Connection</th></tr></thead>
+            <thead><tr><th scope="col">Signal</th><th scope="col">Uno Pin</th><th scope="col">Hardware Connection</th></tr></thead>
             <tbody>
               <tr><td><code>ENA / ENB</code></td><td><code>D5 / D6</code></td><td>L298N Left / Right PWM (jumper caps removed)</td></tr>
               <tr><td><code>IN1 / IN2</code></td><td><code>D7 / D8</code></td><td>L298N Left-pair direction (<code>OUT1/OUT2</code>)</td></tr>
@@ -248,39 +253,39 @@
     </section>
 
     <!-- BENCHMARKS -->
-    <section id="benchmarks" class="section container">
+    <section id="benchmarks" class="section container" aria-labelledby="bench-heading">
       <div class="section-head">
         <div>
           <span class="eyebrow">REPRODUCIBLE BENCHMARKS &amp; CI</span>
-          <h2>Measured Latency, Accuracy &amp; Hardware-in-the-Loop Tests</h2>
+          <h2 id="bench-heading">Measured Latency, Accuracy &amp; Hardware-in-the-Loop Tests</h2>
         </div>
-        <a class="btn-outline" href="https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY/actions" target="_blank" rel="noopener noreferrer">GitHub Actions CI (Passing) ↗</a>
+        <a class="btn-outline" href="https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower/actions" target="_blank" rel="noopener noreferrer">GitHub Actions CI <span aria-hidden="true">↗</span></a>
       </div>
 
       <div class="bench-grid">
         <div class="card bench-card">
           <h3>Synthetic Vision Compute Budget (Not Physical Robot Speed)</h3>
-          <p class="section-sub" style="margin-bottom:0.75rem;">Real robot control is capped at <strong>30 FPS (33.3 ms/frame)</strong> by the USB webcam. Below shows compute headroom on synthetic <code>320×240</code> frames (200 iterations):</p>
+          <p class="section-sub bench-sub">Real robot control is capped at <strong>30 FPS (33.3 ms/frame)</strong> by the USB webcam. Below shows compute headroom on synthetic <code>320×240</code> frames (200 iterations):</p>
           <div class="bar-row">
             <span>Vision HSV + Connected Components (<code>0.48 ms</code> mean)</span>
-            <div class="bar"><div style="width:97%">1.4% of 33.3 ms 30 FPS budget</div></div>
+            <div class="bar"><div class="bar-vision">1.4% of 33.3 ms 30 FPS budget</div></div>
           </div>
           <div class="bar-row">
             <span>MJPEG HUD Composite + JPEG Encode (<code>0.66 ms</code> mean)</span>
-            <div class="bar"><div style="width:95%">2.0% of 33.3 ms 30 FPS budget</div></div>
+            <div class="bar"><div class="bar-hud">2.0% of 33.3 ms 30 FPS budget</div></div>
           </div>
           <div class="bar-row">
             <span>Combined Vision + HUD Compute (<code>1.14 ms</code> mean)</span>
-            <div class="bar"><div style="width:98%">3.4% of 33.3 ms frame budget</div></div>
+            <div class="bar"><div class="bar-total">3.4% of 33.3 ms frame budget</div></div>
           </div>
         </div>
 
         <div class="card bench-card">
           <h3>Automated Verification Scope (No Hardware Claims Fabricated)</h3>
           <ul class="spec-list">
-            <li><strong>Arduino C++ Firmware Tests (<code>7/7</code> via <code>g++</code>):</strong> Verified fail-safe <code>-1</code> ultrasonic fault latch, persistent <code>&lt; 20 cm</code> obstacle latch, <code>500 ms</code> pulse watchdog, <code>E</code> E-stop, <code>R</code> reset check, and malformed packet rejection.</li>
-            <li><strong>Python Unit Tests (<code>9/9</code>):</strong> Connected-component reflection rejection, PID anti-windup, PWM slew-rate limiting, HUD Bearer-token auth (<code>401</code>/<code>200</code>), and serial disconnect safety.</li>
-            <li><strong>Serial Protocol Integration Test (Linux PTY):</strong> Verified <code>P→PONG</code>, <code>D</code> polling, <code>M</code> driving, <code>NUDGE</code> recovery, and obstacle stops.</li>
+            <li><strong>Arduino C++ Firmware Tests (<code>12/12</code> via <code>g++</code>):</strong> Verified fail-safe <code>-1</code> ultrasonic fault latch, persistent <code>&lt; 20 cm</code> obstacle latch, debounce thresholds, <code>500 ms</code> pulse watchdog, <code>E</code>/<code>S</code> stops, overflow recovery, and malformed packet rejection.</li>
+            <li><strong>Python Unit &amp; Fuzz Tests (<code>&gt;=95%</code> coverage):</strong> Connected-component reflection rejection, PID anti-windup, PWM slew-rate limiting, HUD Bearer-token auth (<code>401</code>/<code>200</code>/<code>503</code>), and serial disconnect safety.</li>
+            <li><strong>Serial Protocol Integration &amp; Web Tests:</strong> Verified <code>P→PONG</code>, <code>D</code> polling, <code>M</code> driving, <code>NUDGE</code> recovery, obstacle stops, and client-side simulator kinematics.</li>
             <li><strong>Pending Physical Validation:</strong> End-to-end Pi 4 camera FPS, floor-track latency, and battery runtime are documented for live bench calibration.</li>
           </ul>
         </div>
@@ -289,8 +294,8 @@
   </main>
 
   <footer class="footer container">
-    <span>Meta Monkey · VIT — Clash of Commits (Major League Hacking)</span>
-    <a href="https://github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY" target="_blank" rel="noopener noreferrer">github.com/priyanrajj-hub/VIT---CLASH-OF-COMMITS---META-MONKEY</a>
+    <span>Split-Compute 4WD Autonomous Line Follower</span>
+    <a href="https://github.com/mahadevanms2007-art/autonomous-4wd-line-follower" target="_blank" rel="noopener noreferrer">github.com/mahadevanms2007-art/autonomous-4wd-line-follower</a>
   </footer>
 
   <script src="app.js"></script>
