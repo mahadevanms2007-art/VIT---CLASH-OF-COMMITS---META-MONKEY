@@ -1,8 +1,8 @@
-# Hardware Engineering Guide (A to Z) — Meta Monkey 4WD Green Line Robot
+# Hardware Engineering Guide (A to Z) — 4WD Autonomous Green Line Robot
 
 ![Full assembled 4WD robot hardware on workbench](images/assembled-hardware.jpg)
 
-This document covers the complete **hardware architecture, power distribution, wiring, mechanical assembly, kinematics, safety electronics, and calibration** for the **Meta Monkey 4WD Green Line Following Robot**.
+This document covers the complete **hardware architecture, power distribution, wiring, mechanical assembly, kinematics, safety electronics, and calibration** for the **4WD Autonomous Green Line Following Robot**.
 
 ---
 
@@ -90,7 +90,7 @@ The robot uses a **two-tier embedded hardware architecture** so high-bandwidth c
 | ----------- | --------------- | ----- |
 | `VCC` | `5V` | Regulated 5V from Arduino Uno |
 | `TRIG` | `D12` | 10 µs trigger pulse every `60 ms` |
-| `ECHO` | `D11` | `pulseIn(ECHO, HIGH, 12000)` timeout (~2 m max range) |
+| `ECHO` | `D11` | `pulseIn(ECHO, HIGH, 25000)` timeout (~4 m max range, clamped at `400 cm`) |
 | `GND` | `GND` | Common ground |
 
 ---
@@ -121,9 +121,9 @@ The robot uses a **two-tier embedded hardware architecture** so high-bandwidth c
 ### 2. Two-Stage State Machine (`GO` ↔ `RECENTRE`)
 - **Debounce**: Requires `2` consecutive green frames (`green_count >= 2`) before moving; otherwise immediately sends `S` (`NO GREEN - STOPPED`).
 - **`GO` Mode (`|err| <= 30 px`)**:
-  - Drives forward with proportional differential trim (`STEER_GAIN = 0.12`):
-    $$\text{left} = 150 + 0.12 \cdot \text{err}, \quad \text{right} = 150 - 0.12 \cdot \text{err}$$
-  - Both values are clamped to `[MIN_PWM, 255]` (`MIN_PWM = 130`) so BO motors never stall below their static friction threshold.
+  - Drives forward with PID differential trim (`kp = 0.28`, `ki = 0.015`, `kd = 0.08`, plus slew-rate limiting `max_pwm_step = 40`):
+    $$\text{left} = 150 + \text{steer\_corr}, \quad \text{right} = 150 - \text{steer\_corr}$$
+  - Both values are clamped to `[MIN_PWM, MAX_PWM]` (`MIN_PWM = 130`, `MAX_PWM = 175`) so BO motors never stall below their static friction threshold or exceed safe RMS voltage.
 - **`RECENTRE` Mode (`|err| > 30 px`)**:
   - Stops forward motion, then executes short opposite-wheel 4WD skid-steer pivot pulses (`±135 PWM`) with adaptive pulse width `ms = min(100, 35 + 0.8 * |err|)` followed by `SETTLE_S = 0.35 s` so motion blur clears before re-measuring.
   - Resumes `GO` once `|err| <= 15 px` (hysteresis prevents mode chattering).
