@@ -24,16 +24,12 @@ def band_cx(
     num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(band, connectivity=8)
     if num_labels <= 1:
         return None, 0
-    best_label = -1
-    best_area = 0
-    for lbl in range(1, num_labels):
-        area = int(stats[lbl, cv2.CC_STAT_AREA])
-        if area >= min_area and area > best_area:
-            best_area = area
-            best_label = lbl
-    if best_label < 0:
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    best_idx = int(np.argmax(areas))
+    best_area = int(areas[best_idx])
+    if best_area < min_area:
         return None, 0
-    return float(centroids[best_label][0]), best_area
+    return float(centroids[best_idx + 1][0]), best_area
 
 
 class VisionTracker:
@@ -62,10 +58,11 @@ class VisionTracker:
         if frame is None or frame.size == 0:
             return False, 0.0, None, 0.0
 
-        roi = frame[self.roi_top : self.roi_bot, : self.cfg.width]
-        if roi.shape[0] != (self.roi_bot - self.roi_top) or roi.shape[1] != self.cfg.width:
+        if frame.shape[0] != self.cfg.height or frame.shape[1] != self.cfg.width:
             resized = np.asarray(cv2.resize(frame, (self.cfg.width, self.cfg.height)), dtype=np.uint8)
             roi = resized[self.roi_top : self.roi_bot, :]
+        else:
+            roi = frame[self.roi_top : self.roi_bot, :]
 
         cv2.GaussianBlur(roi, (5, 5), 0, dst=self._blur_buf)
         cv2.cvtColor(self._blur_buf, cv2.COLOR_BGR2HSV, dst=self._hsv_buf)
@@ -78,25 +75,27 @@ class VisionTracker:
         if roi_nz < self.cfg.min_pixels:
             return False, 0.0, self._full_mask, 0.0
 
-        near_rel_top = self.cfg.near_top - self.roi_top
-        near_rel_bot = self.cfg.near_bot - self.roi_top
-        far_rel_top = self.cfg.far_top - self.roi_top
-        far_rel_bot = self.cfg.far_bot - self.roi_top
+        near_cx, near_area = band_cx(
+            self._mask_roi,
+            self.cfg.near_top - self.roi_top,
+            self.cfg.near_bot - self.roi_top,
+            self.cfg.band_min_area,
+        )
+        far_cx, far_area = band_cx(
+            self._mask_roi,
+            self.cfg.far_top - self.roi_top,
+            self.cfg.far_bot - self.roi_top,
+            self.cfg.band_min_area,
+        )
 
-        near_cx, near_area = band_cx(self._mask_roi, near_rel_top, near_rel_bot, self.cfg.band_min_area)
-        far_cx, far_area = band_cx(self._mask_roi, far_rel_top, far_rel_bot, self.cfg.band_min_area)
-        if near_cx is None and far_cx is None:
+        resolved_near = far_cx if near_cx is None else near_cx
+        resolved_far = near_cx if far_cx is None else far_cx
+        if resolved_near is None or resolved_far is None:
             return False, 0.0, self._full_mask, 0.0
 
         both_bands = near_cx is not None and far_cx is not None
-        if near_cx is None:
-            near_cx = far_cx
-        if far_cx is None:
-            far_cx = near_cx
-        assert near_cx is not None and far_cx is not None
-
         half_w = self.cfg.width / 2.0
-        err = 0.6 * (near_cx - half_w) + 0.4 * (far_cx - half_w) - self.cfg.center_offset
+        err = 0.6 * (resolved_near - half_w) + 0.4 * (resolved_far - half_w) - self.cfg.center_offset
         dominance = min(1.0, (near_area + far_area) / max(1.0, float(roi_nz)))
         confidence = round(max(0.0, min(1.0, dominance * (1.0 if both_bands else 0.65))), 2)
         return True, float(err), self._full_mask, confidence

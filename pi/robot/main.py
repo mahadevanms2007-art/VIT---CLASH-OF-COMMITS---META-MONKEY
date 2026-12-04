@@ -7,7 +7,9 @@ import os
 import sys
 import threading
 import time
-from typing import Any, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import cv2
 import numpy as np
@@ -20,6 +22,20 @@ from robot.serial_link import DummyUno, Uno
 from robot.vision import VisionTracker
 
 LOG = logging.getLogger("robot.main")
+
+
+@dataclass
+class _LoopState:
+    mode: str = "GO"
+    recentre_start: float = 0.0
+    green_count: int = 0
+    miss_streak: int = 0
+    last_stamp: float = 0.0
+    prev_l: int = 0
+    prev_r: int = 0
+    t_poll: float = 0.0
+    t_print: float = 0.0
+    last_tag: str = ""
 
 
 class Cam:
@@ -87,6 +103,109 @@ def parse_args(argv: Sequence[str] | None = None, default_cfg: RobotConfig | Non
     return args
 
 
+def _reset_safety(loop_st: _LoopState, pid: PidController, uno: Any, send_stop: bool) -> None:
+    if send_stop:
+        uno.stop()
+    loop_st.prev_l = 0
+    loop_st.prev_r = 0
+    loop_st.green_count = 0
+    loop_st.mode = "GO"
+    pid.reset()
+
+
+def _check_safety_block(
+    uno: Any,
+    frame: NDArray[np.uint8] | None,
+    stamp: float,
+    now: float,
+    cfg: RobotConfig,
+) -> tuple[str, bool] | None:
+    if not uno.connected:
+        return "SERIAL DISCONNECTED - STOPPED", False
+    if uno.fault_state != "OK":
+        return f"ARDUINO {uno.fault_state} - LATCHED STOP", True
+    if frame is None or now - stamp > cfg.frame_timeout_s:
+        return "NO FRAME from camera - STOPPED", True
+    if uno.dist < 0:
+        return "SENSOR FAULT - STOPPED", True
+    if uno.dist < cfg.stop_cm:
+        return f"OBSTACLE {uno.dist} cm - STOPPED", True
+    return None
+
+
+def _record_status(loop_st: _LoopState, status: str, dist: int, now: float, force_log: bool = False) -> None:
+    STATE["pwm_l"] = loop_st.prev_l
+    STATE["pwm_r"] = loop_st.prev_r
+    STATE["status"] = status
+    tag = status.split(" error=")[0]
+    if force_log or tag != loop_st.last_tag or now - loop_st.t_print > 0.3:
+        LOG.info("%s  dist=%dcm", status, dist)
+        loop_st.t_print = now
+        loop_st.last_tag = tag
+
+
+@dataclass(frozen=True)
+class _ControlDeps:
+    uno: Any
+    tracker: VisionTracker
+    pid: PidController
+    cfg: RobotConfig
+
+
+def _process_frame(
+    frame: NDArray[np.uint8],
+    stamp: float,
+    now: float,
+    loop_st: _LoopState,
+    deps: _ControlDeps,
+) -> tuple[str, float]:
+    dt = 0.033 if loop_st.last_stamp == 0.0 else (stamp - loop_st.last_stamp)
+    loop_st.last_stamp = stamp
+    found, err, mask, conf = deps.tracker.detect(frame)
+    STATE["mask"], STATE["err"], STATE["confidence"] = mask, err, conf
+
+    if found:
+        loop_st.green_count += 1
+        loop_st.miss_streak = 0
+    else:
+        loop_st.miss_streak += 1
+        if loop_st.green_count >= 2 and loop_st.miss_streak <= deps.cfg.line_loss_grace_frames:
+            deps.uno.stop()
+            loop_st.prev_l = loop_st.prev_r = 0
+            return f"LINE GAP ({loop_st.miss_streak}/{deps.cfg.line_loss_grace_frames}) - HOLD", 0.0
+        loop_st.green_count = 0
+
+    prev_mode = loop_st.mode
+    steer_corr = deps.pid.update(err, dt) if (loop_st.mode == "GO" and loop_st.green_count >= 2) else 0.0
+    if loop_st.mode != "GO":
+        deps.pid.reset()
+    loop_st.mode, action, status, extra_sleep = step_fsm(
+        loop_st.mode,
+        loop_st.green_count,
+        err,
+        now - loop_st.recentre_start,
+        steer_corr,
+        cfg=deps.cfg,
+    )
+    if prev_mode == "GO" and loop_st.mode == "RECENTRE":
+        loop_st.recentre_start = now
+        deps.pid.reset()
+
+    if action is not None:
+        if action[0] == "STOP":
+            deps.uno.stop()
+            loop_st.prev_l = loop_st.prev_r = 0
+        else:
+            loop_st.prev_l = ramp_pwm(
+                loop_st.prev_l, action[1], deps.cfg.max_pwm_step, deps.cfg.min_pwm, deps.cfg.max_pwm
+            )
+            loop_st.prev_r = ramp_pwm(
+                loop_st.prev_r, action[2], deps.cfg.max_pwm_step, deps.cfg.min_pwm, deps.cfg.max_pwm
+            )
+            deps.uno.move(loop_st.prev_l, loop_st.prev_r, action[3])
+    return status, extra_sleep
+
+
 def run_loop(
     cam: Any,
     uno: Any,
@@ -96,113 +215,37 @@ def run_loop(
     max_iterations: int | None = None,
 ) -> None:
     """Run main vision-to-serial safety control loop (optionally bounded for tests)."""
-    mode, recentre_start = "GO", 0.0
-    green_count, miss_streak, last_stamp = 0, 0, 0.0
-    prev_l, prev_r = 0, 0
-    t_poll = t_print = 0.0
-    status = "starting"
-    last_tag = ""
+    loop_st = _LoopState()
+    deps = _ControlDeps(uno=uno, tracker=tracker, pid=pid, cfg=cfg)
     iters = 0
-
     while max_iterations is None or iters < max_iterations:
         iters += 1
         now = time.time()
         frame, stamp = cam.read()
-        if now - t_poll > 0.12:
+        if now - loop_st.t_poll > 0.12:
             uno.poll()
-            t_poll = now
+            loop_st.t_poll = now
         if frame is not None:
             STATE["frame"] = frame
         STATE["dist"] = uno.dist
         STATE["fault"] = uno.fault_state
         STATE["connected"] = uno.connected
 
-        if not uno.connected:
-            prev_l = prev_r = 0
-            green_count = 0
-            mode = "GO"
-            pid.reset()
-            status = "SERIAL DISCONNECTED - STOPPED"
-        elif uno.fault_state != "OK":
-            uno.stop()
-            prev_l = prev_r = 0
-            green_count = 0
-            mode = "GO"
-            pid.reset()
-            status = f"ARDUINO {uno.fault_state} - LATCHED STOP"
-        elif frame is None or now - stamp > cfg.frame_timeout_s:
-            uno.stop()
-            prev_l = prev_r = 0
-            green_count = 0
-            mode = "GO"
-            pid.reset()
-            status = "NO FRAME from camera - STOPPED"
-        elif uno.dist < 0 or uno.dist < cfg.stop_cm:
-            uno.stop()
-            prev_l = prev_r = 0
-            green_count = 0
-            mode = "GO"
-            pid.reset()
-            status = "SENSOR FAULT - STOPPED" if uno.dist < 0 else f"OBSTACLE {uno.dist} cm - STOPPED"
-        elif stamp == last_stamp:
+        safety = _check_safety_block(uno, frame, stamp, now, cfg)
+        if safety is not None:
+            status, should_stop = safety
+            _reset_safety(loop_st, pid, uno, send_stop=should_stop)
+            _record_status(loop_st, status, uno.dist, now)
+            time.sleep(0.01)
+            continue
+
+        if stamp == loop_st.last_stamp or frame is None:
             time.sleep(0.005)
             continue
-        else:
-            dt = 0.033 if last_stamp == 0.0 else (stamp - last_stamp)
-            last_stamp = stamp
-            found, err, mask, conf = tracker.detect(frame)
-            STATE["mask"], STATE["err"], STATE["confidence"] = mask, err, conf
 
-            if found:
-                green_count += 1
-                miss_streak = 0
-            else:
-                miss_streak += 1
-                if green_count >= 2 and miss_streak <= cfg.line_loss_grace_frames:
-                    uno.stop()
-                    prev_l = prev_r = 0
-                    status = f"LINE GAP ({miss_streak}/{cfg.line_loss_grace_frames}) - HOLD"
-                    STATE["status"] = status
-                    STATE["pwm_l"], STATE["pwm_r"] = 0, 0
-                    time.sleep(0.01)
-                    continue
-                green_count = 0
-
-            prev_mode = mode
-            steer_corr = pid.update(err, dt) if (mode == "GO" and green_count >= 2) else 0.0
-            if mode != "GO":
-                pid.reset()
-            mode, action, status, extra_sleep = step_fsm(
-                mode, green_count, err, now - recentre_start, steer_corr, cfg=cfg
-            )
-            if prev_mode == "GO" and mode == "RECENTRE":
-                recentre_start = now
-                pid.reset()
-
-            if action is not None:
-                if action[0] == "STOP":
-                    uno.stop()
-                    prev_l = prev_r = 0
-                else:
-                    prev_l = ramp_pwm(prev_l, action[1], cfg.max_pwm_step, cfg.min_pwm, cfg.max_pwm)
-                    prev_r = ramp_pwm(prev_r, action[2], cfg.max_pwm_step, cfg.min_pwm, cfg.max_pwm)
-                    uno.move(prev_l, prev_r, action[3])
-            STATE["pwm_l"], STATE["pwm_r"] = prev_l, prev_r
-
-            if extra_sleep > 0.0:
-                STATE["status"] = status
-                LOG.info("%s  dist=%dcm", status, uno.dist)
-                time.sleep(extra_sleep)
-                continue
-
-        STATE["pwm_l"], STATE["pwm_r"] = prev_l, prev_r
-        STATE["status"] = status
-        tag = status.split(" error=")[0]
-        if tag != last_tag or now - t_print > 0.3:
-            LOG.info("%s  dist=%dcm", status, uno.dist)
-            t_print = now
-            last_tag = tag
-        time.sleep(0.01)
+        status, extra_sleep = _process_frame(frame, stamp, now, loop_st, deps)
+        _record_status(loop_st, status, uno.dist, now, force_log=extra_sleep > 0.0)
+        time.sleep(extra_sleep if extra_sleep > 0.0 else 0.01)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

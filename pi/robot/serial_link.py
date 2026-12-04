@@ -1,8 +1,8 @@
 """Validated 115200-baud serial link for the Arduino Uno safety slave."""
 from __future__ import annotations
 
-import glob
 import logging
+import pathlib
 import re
 import sys
 import time
@@ -48,11 +48,13 @@ class Uno:
         if serial is None:
             sys.exit("pyserial is not installed. Run: pip install -r pi/requirements.txt (or use --dry-run).")
         validated_port = validate_serial_port(port)
-        ports = (
-            sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))
-            if validated_port == "auto"
-            else [validated_port]
-        )
+        if validated_port == "auto":
+            dev_dir = pathlib.Path("/dev")
+            ports = sorted(
+                str(p) for p in (*dev_dir.glob("ttyACM*"), *dev_dir.glob("ttyUSB*"))
+            )
+        else:
+            ports = [validated_port]
         if not ports:
             sys.exit("Arduino not found. Check the USB cable (or run with --dry-run for vision testing).")
         self.cfg = cfg
@@ -61,10 +63,14 @@ class Uno:
         self.ser.reset_input_buffer()
         self.ser.write(b"P\n")
         reply = self.ser.readline().decode(errors="ignore").strip()
-        LOG.info("Arduino %s handshake reply: %s", ports[0], reply)
+        if reply != "PONG":
+            LOG.warning("Unexpected Arduino %s handshake reply: %r", ports[0], reply)
+        else:
+            LOG.info("Arduino %s handshake reply: %s", ports[0], reply)
         self.dist = 200
         self.fault_state = "OK"
         self.connected = True
+        self._rx_buf = ""
 
     def _safe_write(self, payload: bytes) -> bool:
         if not self.connected:
@@ -92,8 +98,8 @@ class Uno:
 
     def estop(self) -> None:
         """Send latched emergency-stop command."""
-        self._safe_write(b"E\n")
-        self.fault_state = "FAULT_ESTOP"
+        if self._safe_write(b"E\n"):
+            self.fault_state = "FAULT_ESTOP"
 
     def reset_fault(self) -> bool:
         """Request explicit fault reset; succeeds only if Arduino sensor check passes."""
@@ -110,13 +116,18 @@ class Uno:
         return False
 
     def poll(self) -> None:
-        """Query distance and fault state from Arduino and validate response."""
+        """Query distance and fault state from Arduino and parse complete serial lines."""
         if not self._safe_write(b"D\n"):
             return
         try:
             n_bytes = max(200, int(getattr(self.ser, "in_waiting", 0)))
-            raw = self.ser.read(n_bytes).decode(errors="ignore")
-            for line in raw.splitlines():
+            chunk = self.ser.read(n_bytes).decode(errors="ignore")
+            if not chunk:
+                return
+            combined = self._rx_buf + chunk
+            lines = combined.split("\n")
+            self._rx_buf = lines.pop() if len(lines[-1]) <= 64 else ""
+            for line in lines:
                 dist_val, state_val = parse_uno_line(line)
                 if dist_val is not None:
                     self.dist = dist_val
@@ -150,20 +161,22 @@ class DummyUno:
         LOG.info("DummyUno active (--dry-run: serial motor output disabled)")
 
     def move(self, left: float, right: float, ms: int | None = None) -> None:
-        pass
+        """No-op motor command for dry-run mode."""
 
     def stop(self) -> None:
-        pass
+        """No-op stop command for dry-run mode."""
 
     def estop(self) -> None:
+        """Latch simulated emergency stop."""
         self.fault_state = "FAULT_ESTOP"
 
     def reset_fault(self) -> bool:
+        """Clear simulated latched fault."""
         self.fault_state = "OK"
         return True
 
     def poll(self) -> None:
-        pass
+        """No-op ultrasonic poll for dry-run mode."""
 
     def close(self) -> None:
-        pass
+        """No-op close for dry-run mode."""

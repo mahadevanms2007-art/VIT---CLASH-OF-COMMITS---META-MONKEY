@@ -1,12 +1,12 @@
 """PID steering, PWM safety clamping, slew-rate ramping, and FSM transitions."""
 from __future__ import annotations
 
-from typing import Literal, Union
+from typing import Literal
 
 from robot.config import RobotConfig
 
 _CFG = RobotConfig()
-Action = Union[tuple[Literal["STOP"]], tuple[Literal["MOVE"], float, float, int], None]
+Action = tuple[Literal["STOP"]] | tuple[Literal["MOVE"], float, float, int] | None
 
 
 def clamp_pwm(
@@ -15,7 +15,7 @@ def clamp_pwm(
     max_pwm: int = _CFG.max_pwm,
 ) -> int:
     """Clamp motor PWM to [-max_pwm, max_pwm] and enforce min_pwm deadzone."""
-    iv = int(max(-max_pwm, min(max_pwm, round(v))))
+    iv = max(-max_pwm, min(max_pwm, round(v)))
     if iv == 0:
         return 0
     return iv if abs(iv) >= min_pwm else (min_pwm if iv > 0 else -min_pwm)
@@ -29,7 +29,7 @@ def ramp_pwm(
     max_pwm: int = _CFG.max_pwm,
 ) -> int:
     """Limit PWM slew rate and force zero-crossing before reversing motor direction."""
-    target_int = int(round(target_pwm))
+    target_int = round(target_pwm)
     if target_int == 0:
         return 0
     if prev_pwm != 0 and (prev_pwm > 0) != (target_int > 0):
