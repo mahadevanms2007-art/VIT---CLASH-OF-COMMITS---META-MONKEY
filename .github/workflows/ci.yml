@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   firmware:
     runs-on: ubuntu-latest
@@ -18,6 +21,15 @@ jobs:
           cppcheck --enable=warning,performance,portability --error-exitcode=1 --language=c++ arduino/robot_slave/robot_slave.ino arduino/motor_test/motor_test.ino
           g++ -std=c++17 -Wall -Wextra -Werror tests/test_arduino_firmware.cpp -o /tmp/fw_test
           /tmp/fw_test
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate web JS syntax & simulator unit tests
+        run: |
+          node --check web/app.js
+          node tests/test_web_sim.mjs
 
   python:
     runs-on: ubuntu-latest
@@ -44,7 +56,10 @@ jobs:
           ruff check pi tests
           mypy pi
           bandit -r pi -c pyproject.toml
-      - name: Run pytest with >= 90% coverage gate
-        run: pytest --cov=pi/robot --cov-report=term-missing --cov-fail-under=90
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then
+            pip-audit -r pi/requirements.txt
+          fi
+      - name: Run pytest with >= 95% coverage gate
+        run: pytest --cov=pi/robot --cov-report=term-missing --cov-fail-under=95
       - name: Run synthetic algorithm benchmark
         run: python tests/benchmark.py --iterations 200
